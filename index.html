@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>청년고용률 대시보드 — 시·군·구</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #ff6b6b;
+    --accent3: #ffd166;
+    --accent4: #06d6a0;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --glow: rgba(0,212,255,0.15);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .everything { position: relative; z-index: 1; }
+
+  /* ── HEADER ── */
+  header {
+    padding: 40px 48px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    background: linear-gradient(180deg, rgba(0,212,255,0.04) 0%, transparent 100%);
+  }
+  .header-left { }
+  .header-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+  header h1 {
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header p {
+    margin-top: 8px;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 300;
+  }
+  .header-stats {
+    display: flex;
+    gap: 32px;
+  }
+  .hstat {
+    text-align: right;
+  }
+  .hstat-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .hstat-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* ── MAIN GRID ── */
+  .main {
+    padding: 32px 48px 64px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .card:hover {
+    border-color: rgba(0,212,255,0.3);
+    box-shadow: 0 0 32px rgba(0,212,255,0.08);
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .card:hover::before { opacity: 1; }
+
+  .card-full { grid-column: 1 / -1; }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::before {
+    content: '';
+    width: 16px;
+    height: 2px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  canvas { width: 100% !important; }
+
+  /* ── KPI CARDS ── */
+  .kpi-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::after {
+    content: '';
+    position: absolute;
+    bottom: 0; right: 0;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--kpi-color, var(--accent)) 0%, transparent 70%);
+    opacity: 0.06;
+    transform: translate(20px, 20px);
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .kpi-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--kpi-color, var(--accent));
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+  .kpi-sub strong { color: var(--text); }
+
+  /* ── RANKING LISTS ── */
+  .rank-list { display: flex; flex-direction: column; gap: 8px; }
+  .rank-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid transparent;
+    transition: border-color 0.15s, background 0.15s;
+    cursor: default;
+  }
+  .rank-item:hover { border-color: var(--border); background: #1e2d40; }
+  .rank-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    width: 20px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .rank-name {
+    font-size: 13px;
+    font-weight: 500;
+    flex: 1;
+  }
+  .rank-bar-wrap {
+    width: 100px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .rank-bar {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--bar-color, var(--accent));
+    transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .rank-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--bar-color, var(--accent));
+    width: 44px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+  .ctrl-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  select, input[type=text] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: 'Noto Sans KR', sans-serif;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  select:hover, input[type=text]:focus {
+    border-color: var(--accent);
+  }
+  .btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: 'Noto Sans KR', sans-serif;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover, .btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.06);
+  }
+  .btn-group { display: flex; gap: 6px; }
+
+  /* ── SEARCH ── */
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 240px;
+  }
+  .search-wrap input {
+    width: 100%;
+    padding-left: 36px;
+  }
+  .search-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  /* ── TABLE ── */
+  .table-wrap {
+    overflow: auto;
+    max-height: 400px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  thead th {
+    position: sticky;
+    top: 0;
+    background: #0d1524;
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  thead th:hover { color: var(--accent); }
+  thead th.sorted { color: var(--accent); }
+  tbody tr {
+    border-bottom: 1px solid rgba(30,45,69,0.6);
+    transition: background 0.1s;
+  }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td {
+    padding: 9px 14px;
+    white-space: nowrap;
+  }
+  .cell-region { color: var(--text-dim); font-size: 11px; }
+  .cell-val { font-family: 'Space Mono', monospace; }
+  .heat-cell {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .trend-up { color: var(--accent4); }
+  .trend-down { color: var(--accent2); }
+  .trend-flat { color: var(--text-muted); }
+
+  /* ── COMPARISON ── */
+  .compare-selects {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+  .compare-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── SCATTER ── */
+  .scatter-info {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 12px;
+    text-align: center;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 24px;
+    font-size: 11px;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 1px;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; padding: 20px; }
+    .card-full { grid-column: 1; }
+    .kpi-row { grid-column: 1; grid-template-columns: repeat(2, 1fr); }
+    header { flex-direction: column; gap: 24px; align-items: flex-start; padding: 24px 20px; }
+    .header-stats { gap: 20px; }
+    .main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="everything">
+
+<header>
+  <div class="header-left">
+    <div class="header-tag">📊 통계청 데이터 시각화</div>
+    <h1>청년고용률 대시보드<br>시·군·구</h1>
+    <p>2021년 1/2 ~ 2025년 2/2 반기별 청년고용률 분석 · 228개 지역</p>
+  </div>
+  <div class="header-stats">
+    <div class="hstat">
+      <div class="hstat-val" id="hstat-max">—</div>
+      <div class="hstat-label">전국 최고 지역 평균</div>
+    </div>
+    <div class="hstat">
+      <div class="hstat-val" style="color:var(--accent2)" id="hstat-min">—</div>
+      <div class="hstat-label">전국 최저 지역 평균</div>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- KPI -->
+  <div class="kpi-row">
+    <div class="kpi" style="--kpi-color: var(--accent)">
+      <div class="kpi-label">전국 평균 청년고용률</div>
+      <div class="kpi-value" id="kpi-avg">—</div>
+      <div class="kpi-sub">228개 지역 · 10개 반기 평균</div>
+    </div>
+    <div class="kpi" style="--kpi-color: var(--accent4)">
+      <div class="kpi-label">5년 평균 최고</div>
+      <div class="kpi-value" id="kpi-max-val">—</div>
+      <div class="kpi-sub"><strong id="kpi-max-region">—</strong></div>
+    </div>
+    <div class="kpi" style="--kpi-color: var(--accent2)">
+      <div class="kpi-label">5년 평균 최저</div>
+      <div class="kpi-value" id="kpi-min-val">—</div>
+      <div class="kpi-sub"><strong id="kpi-min-region">—</strong></div>
+    </div>
+    <div class="kpi" style="--kpi-color: var(--accent3)">
+      <div class="kpi-label">지역 간 격차</div>
+      <div class="kpi-value" id="kpi-gap">—</div>
+      <div class="kpi-sub">최고 − 최저 (평균 기준)</div>
+    </div>
+  </div>
+
+  <!-- 순창군 추이 -->
+  <div class="card">
+    <div class="card-title">📉 순창군 청년고용률 추이 (최저 지역)</div>
+    <canvas id="chartSunchang" height="220"></canvas>
+  </div>
+
+  <!-- 울릉군 vs 순창군 -->
+  <div class="card">
+    <div class="card-title">⚡ 울릉군 vs 순창군 비교 (최고 vs 최저)</div>
+    <canvas id="chartCompare2" height="220"></canvas>
+  </div>
+
+  <!-- 서울 전체 -->
+  <div class="card card-full">
+    <div class="card-title">🏙️ 서울 25개 구 청년고용률 추이</div>
+    <canvas id="chartSeoul" height="180"></canvas>
+  </div>
+
+  <!-- Top 10 / Bottom 10 -->
+  <div class="card">
+    <div class="card-title">🏆 5년 평균 상위 10개 지역</div>
+    <div class="rank-list" id="rankTop"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">⚠️ 5년 평균 하위 10개 지역</div>
+    <div class="rank-list" id="rankBot"></div>
+  </div>
+
+  <!-- 커스텀 지역 비교 -->
+  <div class="card card-full">
+    <div class="card-title">🔀 지역 비교 (최대 5개 선택)</div>
+    <div class="compare-selects" id="compareSelects"></div>
+    <canvas id="chartCustom" height="160"></canvas>
+  </div>
+
+  <!-- 전체 데이터 테이블 -->
+  <div class="card card-full">
+    <div class="card-title">📋 전체 지역 데이터 테이블</div>
+    <div class="controls">
+      <span class="ctrl-label">정렬:</span>
+      <div class="btn-group" id="sortBtns">
+        <button class="btn active" data-sort="mean_desc">평균 ↓</button>
+        <button class="btn" data-sort="mean_asc">평균 ↑</button>
+        <button class="btn" data-sort="name_asc">가나다순</button>
+        <button class="btn" data-sort="trend_desc">트렌드 ↓</button>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="지역 검색...">
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="mainTable">
+        <thead>
+          <tr id="tableHead"></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 분포 히스토그램 -->
+  <div class="card card-full">
+    <div class="card-title">📊 5년 평균 청년고용률 분포</div>
+    <canvas id="chartHist" height="130"></canvas>
+  </div>
+
+</div>
+
+<footer>데이터 출처: 통계청 · 시·군·구별 청년고용률 · 2021~2025 반기</footer>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────
+const RAW = {"timepoints":["2021.1/2","2021.2/2","2022.1/2","2022.2/2","2023.1/2","2023.2/2","2024.1/2","2024.2/2","2025.1/2","2025.2/2"],"data":{"시점":["2021.1/2","2021.2/2","2022.1/2","2022.2/2","2023.1/2","2023.2/2","2024.1/2","2024.2/2","2025.1/2","2025.2/2"],"서울 종로구":[36.2,40.3,42.6,34.4,35.2,33.5,32.3,34.6,29.7,35.0],"서울 중구":[41.6,45.2,42.4,45.8,46.3,41.2,44.1,45.0,47.9,45.0],"서울 용산구":[48.6,48.2,47.0,49.3,48.3,49.0,49.7,45.9,49.4,48.6],"서울 성동구":[40.8,41.6,44.6,47.8,42.4,40.4,41.7,43.3,43.8,45.3],"서울 광진구":[43.7,44.5,50.8,52.3,52.2,51.2,53.2,50.2,53.3,50.7],"서울 동대문구":[37.6,39.9,42.3,32.9,37.5,36.2,38.0,39.1,39.9,32.9],"서울 중랑구":[48.0,46.5,49.8,52.4,54.7,53.3,53.7,49.6,49.0,46.3],"서울 성북구":[35.0,38.5,36.7,40.2,37.2,40.1,35.6,35.9,42.1,38.9],"서울 강북구":[45.1,46.5,40.0,48.4,52.8,50.3,51.3,46.6,44.3,42.8],"서울 도봉구":[46.6,47.9,45.7,45.1,42.3,52.2,48.8,48.7,51.4,46.0],"서울 노원구":[36.3,36.4,36.6,40.6,40.4,43.3,40.4,39.3,37.2,33.8],"서울 은평구":[44.4,47.6,46.2,47.2,49.0,47.9,47.5,50.3,47.3,48.9],"서울 서대문구":[39.8,44.1,42.8,42.9,42.3,43.3,47.0,42.9,45.8,41.2],"서울 마포구":[49.6,47.9,47.8,45.0,49.3,50.4,45.9,48.3,44.9,45.0],"서울 양천구":[36.7,33.8,39.4,42.6,43.6,42.2,38.7,38.5,39.2,40.9],"서울 강서구":[50.1,48.1,50.0,58.0,59.3,57.4,56.5,53.2,56.2,50.3],"서울 구로구":[47.9,48.9,47.3,50.1,47.6,48.6,48.7,51.9,52.6,51.4],"서울 금천구":[54.9,54.6,57.1,68.2,63.9,64.7,65.4,62.8,61.0,59.7],"서울 영등포구":[52.6,50.5,52.3,56.4,57.2,60.3,62.8,56.1,55.5,57.8],"서울 동작구":[41.8,43.7,48.0,47.3,49.8,50.5,48.3,49.9,49.5,50.8],"서울 관악구":[50.0,49.3,55.0,57.6,58.2,56.3,53.5,56.7,61.6,57.1],"서울 서초구":[37.8,39.5,38.4,38.5,40.8,38.2,41.8,38.7,35.4,34.8],"서울 강남구":[39.8,37.8,41.2,39.9,38.0,40.4,40.2,37.9,36.8,33.9],"서울 송파구":[43.3,43.7,44.8,42.2,46.0,46.9,45.4,42.0,44.9,48.2],"서울 강동구":[46.0,46.7,45.1,48.0,55.0,49.8,51.6,41.7,41.1,39.9],"부산 중구":[46.8,53.4,54.3,52.1,54.0,60.3,59.4,56.1,58.2,50.3],"부산 서구":[40.7,42.4,42.8,40.9,43.2,42.8,42.5,41.3,40.0,37.5],"부산 동구":[39.4,40.6,36.3,52.1,53.0,52.3,50.9,50.6,54.5,50.5],"부산 영도구":[30.0,36.3,35.4,40.2,33.2,36.6,27.9,31.6,33.1,33.7],"부산 부산진구":[41.5,42.2,41.5,47.4,47.2,48.5,50.4,50.8,42.6,46.2],"부산 동래구":[33.2,33.2,35.9,40.9,42.0,39.5,42.8,40.1,39.4,34.6],"부산 남구":[27.8,31.1,37.0,34.2,38.0,35.6,35.6,42.3,37.7,37.6],"부산 북구":[37.1,40.4,41.0,43.5,38.8,41.3,48.4,47.6,41.3,40.5],"부산 해운대구":[31.2,31.6,35.6,36.8,35.5,37.9,33.6,39.3,36.8,33.6],"부산 사하구":[38.5,40.5,41.2,45.6,43.5,47.6,44.2,43.3,39.9,39.7],"부산 금정구":[30.5,32.6,33.2,34.1,34.0,33.9,35.5,31.3,34.4,26.7],"부산 강서구":[46.1,41.6,42.3,48.4,42.5,47.1,44.0,45.3,39.7,45.5],"부산 연제구":[35.8,39.8,43.4,38.3,45.8,45.8,42.4,44.4,45.2,44.0],"부산 수영구":[41.9,48.3,54.5,53.7,50.2,51.0,50.1,50.2,50.4,53.3],"부산 사상구":[44.4,45.0,50.4,38.2,45.6,41.0,47.9,43.7,42.7,42.4],"부산 기장군":[32.2,36.7,35.8,39.8,37.6,36.2,40.3,42.0,37.5,39.3],"대구 중구":[46.3,49.5,48.8,51.4,48.1,46.7,46.0,43.5,51.0,51.3],"대구 동구":[42.7,45.2,45.4,45.0,40.8,41.9,40.7,39.8,43.8,38.3],"대구 서구":[37.2,41.5,44.1,39.6,37.3,40.1,38.1,40.5,42.0,38.4],"대구 남구":[38.8,39.8,41.6,41.0,38.0,42.8,43.1,37.3,47.7,45.3],"대구 북구":[31.1,31.6,33.2,36.2,35.9,34.9,35.4,33.4,33.4,32.7],"대구 수성구":[27.1,27.4,28.1,28.8,29.2,24.8,24.8,26.0,23.8,24.9],"대구 달서구":[37.2,38.7,39.4,34.7,37.5,38.6,36.2,34.4,35.4,33.4],"대구 달성군":[37.8,39.4,39.2,45.6,42.0,40.8,37.6,37.2,38.6,32.8],"대구 군위군":[44.8,48.9,47.3,47.9,45.1,41.2,46.4,46.8,44.6,50.9],"인천 중구":[41.4,41.6,44.1,46.5,51.6,47.4,48.6,48.2,47.1,48.9],"인천 동구":[38.0,39.5,40.5,40.9,44.3,43.9,49.6,44.3,45.3,43.8],"인천 연수구":[36.6,38.9,38.3,39.9,38.8,38.5,36.5,39.8,40.3,38.6],"인천 남동구":[41.1,45.3,46.3,47.2,46.6,42.5,45.0,48.6,44.0,43.1],"인천 부평구":[45.9,49.6,52.2,50.9,53.0,47.2,47.1,47.9,45.0,43.2],"인천 계양구":[43.0,43.3,44.8,50.2,47.7,46.5,48.2,43.7,41.7,41.3],"인천 서구":[45.8,43.7,43.6,46.2,44.0,43.7,42.7,42.3,40.5,42.3],"인천 미추홀구":[45.2,47.7,45.7,50.6,49.7,47.1,42.1,45.8,45.5,44.1],"인천 강화군":[36.7,34.5,41.3,41.6,41.8,41.0,40.5,39.6,43.5,42.7],"인천 옹진군":[57.9,52.4,56.1,71.2,44.6,40.7,47.3,52.5,63.2,60.1],"광주 동구":[34.6,33.1,40.4,41.1,39.3,40.9,40.7,40.0,41.7,39.5],"광주 서구":[39.7,38.1,40.3,39.2,43.4,44.5,40.6,40.5,39.8,41.8],"광주 남구":[33.5,33.2,36.3,36.8,33.5,32.0,35.9,37.2,32.1,34.3],"광주 북구":[34.7,35.1,39.7,37.5,37.1,39.1,40.0,38.3,36.5,36.5],"광주 광산구":[35.9,37.4,35.6,39.7,39.8,40.1,40.0,39.8,38.3,39.2],"대전 동구":[29.4,34.2,33.8,39.7,38.2,34.9,40.7,39.5,39.1,36.1],"대전 중구":[39.0,44.3,47.6,45.5,44.3,43.7,44.9,45.9,48.0,47.1],"대전 서구":[44.2,43.3,44.2,45.9,45.4,46.8,46.6,44.2,44.6,44.0],"대전 유성구":[43.0,39.5,43.8,43.7,42.4,40.2,43.1,43.8,38.8,39.3],"대전 대덕구":[40.3,44.6,46.0,45.9,47.7,46.3,48.6,45.3,48.6,49.9],"울산 중구":[35.1,40.3,40.1,37.5,39.2,37.1,35.1,40.0,41.0,38.1],"울산 남구":[36.2,37.7,38.0,40.2,40.6,41.0,38.3,41.4,33.0,36.6],"울산 동구":[30.9,30.9,34.7,36.5,37.9,40.9,37.8,44.4,38.2,44.5],"울산 북구":[33.7,38.5,36.4,37.0,35.0,36.6,35.8,35.5,35.7,33.9],"울산 울주군":[32.9,33.6,38.7,32.9,31.0,31.4,30.3,32.2,35.2,34.8],"수원시":[43.0,44.8,49.1,46.9,42.2,41.2,43.6,46.2,45.5,42.7],"성남시":[42.4,45.4,42.9,48.7,47.4,44.9,45.4,44.4,44.9,41.6],"의정부시":[38.4,42.1,42.5,45.6,46.6,45.8,48.1,47.6,48.0,45.3],"안양시":[43.1,41.3,43.6,42.5,45.1,45.4,42.3,41.5,43.0,44.3],"부천시":[45.4,45.5,44.6,47.8,47.7,49.0,45.9,41.1,45.3,42.8],"광명시":[36.9,36.7,38.0,38.8,41.7,42.4,43.2,41.2,41.9,39.9],"평택시":[47.3,45.1,46.5,47.2,47.1,51.1,47.1,46.8,45.2,47.5],"동두천시":[39.5,43.3,40.0,38.9,40.0,47.5,41.8,39.8,41.2,39.8],"안산시":[42.6,42.8,46.1,48.5,50.4,49.7,46.7,45.2,44.8,45.9],"고양시":[40.8,42.9,45.7,48.3,45.3,41.7,42.9,42.9,39.6,37.0],"과천시":[30.5,33.2,37.1,37.0,38.1,37.0,33.3,35.4,36.0,36.8],"구리시":[43.9,41.6,44.9,45.0,43.0,38.2,44.0,42.9,48.6,42.4],"남양주시":[37.2,38.6,38.3,39.4,45.0,45.7,42.8,41.7,38.5,39.0],"오산시":[43.5,44.5,47.4,47.0,50.3,48.3,47.8,45.6,44.3,40.8],"시흥시":[43.2,44.7,45.3,45.7,42.6,43.3,45.1,40.6,44.2,41.2],"군포시":[41.1,46.6,48.8,44.8,46.9,48.5,43.7,44.7,43.8,42.3],"의왕시":[40.1,41.7,42.0,42.3,42.4,41.9,42.2,44.6,45.5,48.3],"하남시":[45.8,46.2,46.4,40.8,43.6,42.4,42.6,40.2,42.3,44.0],"용인시":[39.9,40.6,41.6,44.6,40.6,39.2,38.0,39.9,38.4,37.4],"파주시":[35.3,39.1,42.3,41.5,43.7,44.2,45.1,42.7,39.2,38.6],"이천시":[47.7,51.5,50.7,52.3,46.8,47.2,54.2,45.5,49.9,49.3],"안성시":[42.6,41.5,42.2,46.5,49.5,55.0,48.0,45.5,45.0,42.2],"김포시":[38.2,41.2,43.8,45.1,44.8,45.8,43.1,44.8,42.4,40.2],"화성시":[46.2,45.4,42.3,52.2,47.0,47.2,45.4,50.0,46.4,46.0],"광주시":[48.1,48.2,50.6,51.2,49.5,49.0,42.5,45.0,47.9,45.2],"양주시":[39.7,41.6,42.0,45.2,43.7,42.5,42.6,43.2,43.2,42.2],"포천시":[48.3,49.2,47.3,48.3,48.1,45.3,49.3,45.2,43.0,50.0],"여주시":[49.3,50.0,45.9,47.6,48.9,48.8,44.1,44.2,43.4,41.6],"연천군":[45.8,36.4,39.2,49.0,36.4,38.4,43.2,39.2,40.6,40.2],"가평군":[37.8,39.4,35.8,40.5,36.4,44.0,44.3,41.7,46.3,36.4],"양평군":[31.8,32.7,38.8,37.1,36.4,32.2,33.6,37.4,29.6,41.1],"춘천시":[36.1,39.3,39.8,44.1,44.4,45.5,45.4,47.3,43.1,38.5],"원주시":[37.2,39.2,34.1,36.3,39.1,37.3,37.1,37.7,40.4,37.9],"강릉시":[37.8,38.7,37.6,38.7,38.5,41.7,40.9,41.7,38.9,37.6],"동해시":[29.7,33.4,32.1,37.3,42.9,39.3,41.1,42.0,41.4,38.9],"태백시":[32.3,38.5,34.4,47.6,35.8,36.8,37.9,38.7,27.6,45.3],"속초시":[40.5,38.8,45.4,44.1,46.0,49.9,46.3,46.1,48.3,47.0],"삼척시":[30.0,32.1,29.8,34.6,35.2,33.3,31.8,32.0,31.0,33.4],"홍천군":[46.4,41.8,46.0,36.5,42.7,42.1,45.2,36.3,34.5,37.6],"횡성군":[31.9,34.0,35.0,45.2,33.4,42.4,45.4,40.0,42.9,39.4],"영월군":[31.7,32.7,34.4,42.0,43.4,41.7,40.4,39.7,40.3,41.7],"평창군":[38.8,42.5,44.9,32.2,36.5,39.3,49.5,54.6,45.6,52.2],"정선군":[32.5,44.1,37.4,43.9,43.4,37.3,42.0,53.3,54.1,51.9],"철원군":[26.8,34.5,44.1,35.1,33.0,28.2,30.9,33.5,38.0,33.6],"화천군":[40.4,40.5,55.7,43.2,31.6,32.9,41.8,36.5,35.7,44.4],"양구군":[39.6,46.0,38.9,39.4,36.7,35.2,31.9,26.6,29.4,26.3],"인제군":[48.2,46.0,50.2,54.7,45.8,49.2,49.9,44.1,40.5,43.3],"고성군":[40.6,53.6,60.9,57.5,57.0,48.5,57.8,55.2,49.7,48.8],"양양군":[41.6,56.5,55.3,41.4,48.6,46.0,45.2,51.2,54.9,52.3],"청주시":[45.6,46.4,48.7,49.7,47.3,44.3,47.4,47.2,46.3,48.9],"충주시":[32.1,36.5,34.2,44.3,45.7,42.7,46.7,39.0,40.4,40.9],"제천시":[33.5,35.1,35.5,39.6,39.7,37.5,43.1,39.2,40.4,37.3],"보은군":[47.2,47.6,41.7,49.3,47.6,49.7,48.4,46.9,49.3,50.3],"옥천군":[35.1,38.7,42.6,44.6,43.8,42.9,44.2,39.4,42.8,39.5],"영동군":[26.3,29.8,33.9,27.9,37.5,35.8,43.4,35.1,39.9,34.7],"진천군":[50.4,49.2,49.2,51.7,53.2,49.9,54.3,48.6,48.6,47.4],"괴산군":[37.4,33.4,29.2,47.3,41.2,40.2,47.4,48.3,35.3,28.4],"음성군":[58.3,58.0,52.4,54.1,51.2,46.4,51.1,51.7,52.3,55.2],"단양군":[39.6,39.2,41.0,42.9,50.1,46.7,40.7,31.3,44.0,53.0],"증평군":[42.7,41.1,46.9,50.3,47.9,44.5,40.1,43.9,49.4,46.4],"천안시":[43.2,44.7,44.9,46.9,46.1,46.2,45.3,43.9,43.4,42.7],"공주시":[34.1,33.1,34.5,29.4,33.9,34.2,31.0,29.2,31.7,29.3],"보령시":[39.7,44.7,52.0,49.6,52.1,46.0,47.9,54.0,49.8,42.3],"아산시":[40.1,35.3,42.3,40.9,44.6,44.2,43.6,43.9,45.6,43.6],"서산시":[47.7,47.4,44.3,51.6,45.9,45.9,46.1,45.9,47.7,45.1],"논산시":[38.0,39.4,41.3,37.6,37.2,36.4,36.6,36.8,36.3,30.7],"계룡시":[24.4,23.1,27.5,33.3,39.1,32.8,38.6,32.2,33.0,30.1],"당진시":[43.6,41.2,42.2,45.4,46.3,46.0,45.8,42.8,48.3,49.2],"금산군":[42.6,41.9,39.0,34.0,42.0,43.2,32.4,37.1,38.6,31.9],"부여군":[35.5,43.2,44.6,46.7,42.5,32.1,26.6,39.6,40.0,43.3],"서천군":[33.3,51.9,50.9,45.1,36.0,42.9,41.6,45.8,46.9,42.5],"청양군":[42.4,53.4,43.6,55.4,50.3,47.2,44.2,43.3,44.6,46.7],"홍성군":[33.7,38.3,40.1,43.3,37.1,28.7,35.5,35.9,34.9,34.7],"예산군":[38.0,41.4,46.5,38.7,46.2,47.5,54.1,49.1,46.8,52.0],"태안군":[40.0,45.2,41.2,40.2,35.5,34.6,37.9,33.7,37.0,32.2],"전주시":[32.0,37.1,35.3,40.9,36.6,37.0,37.1,37.1,36.5,35.5],"군산시":[31.8,31.3,28.6,33.1,27.2,33.8,33.5,37.4,37.2,40.6],"익산시":[25.7,30.1,30.7,33.8,33.0,34.1,31.1,33.5,37.0,34.0],"정읍시":[37.9,34.2,35.5,40.4,35.9,40.4,39.2,39.8,40.3,34.3],"남원시":[36.0,31.6,33.8,37.0,33.9,33.4,44.5,43.2,45.7,48.6],"김제시":[34.0,30.9,32.9,36.5,36.5,36.3,42.1,43.0,44.6,46.1],"완주군":[28.4,26.7,27.8,41.8,38.6,42.4,37.0,32.9,32.8,33.2],"진안군":[40.8,39.5,41.7,40.7,44.2,39.3,39.4,33.9,36.7,33.1],"무주군":[45.8,42.7,38.0,35.2,33.9,34.2,27.7,40.4,34.5,32.6],"장수군":[37.3,36.5,40.1,39.2,42.3,40.5,38.4,39.7,39.9,34.7],"임실군":[36.5,39.8,30.4,43.4,39.9,38.9,47.5,46.5,43.4,39.9],"순창군":[31.8,38.0,31.2,26.4,13.0,17.3,15.8,14.3,20.7,21.7],"고창군":[35.1,33.2,36.0,43.7,39.3,37.6,42.7,42.6,33.1,40.4],"부안군":[36.4,29.2,31.8,44.5,48.6,46.2,49.1,44.5,41.1,50.1],"목포시":[31.0,29.0,34.5,39.4,38.8,40.7,38.5,35.4,34.4,36.1],"여수시":[35.7,40.8,40.8,47.5,45.6,44.2,50.5,51.2,50.7,48.5],"순천시":[31.8,33.2,34.8,44.9,40.8,43.0,41.8,42.5,42.9,40.7],"나주시":[34.0,41.8,35.4,38.6,34.8,37.3,34.0,34.0,34.0,31.9],"광양시":[41.1,40.7,43.0,40.1,40.5,42.8,44.8,44.3,43.8,43.7],"담양군":[27.2,35.7,26.0,34.4,32.5,28.2,29.0,29.8,34.5,19.0],"곡성군":[30.8,27.1,35.7,26.9,30.3,35.2,31.2,31.2,34.7,32.1],"구례군":[40.9,38.5,38.6,46.1,46.9,44.4,49.0,41.5,38.2,26.7],"고흥군":[52.9,39.2,46.8,51.4,44.0,49.1,39.8,58.5,54.9,56.4],"보성군":[30.4,33.2,39.5,36.8,28.5,34.2,37.4,37.4,41.0,40.5],"화순군":[29.1,32.6,29.4,36.1,30.3,35.6,35.0,37.7,36.4,33.4],"장흥군":[39.3,38.3,49.4,46.9,47.3,51.1,57.3,57.2,54.7,57.1],"강진군":[34.7,40.1,43.7,32.7,33.3,35.8,40.8,40.7,37.7,42.2],"해남군":[46.2,47.5,50.7,46.0,53.7,48.6,51.3,50.7,54.2,57.7],"영암군":[40.0,45.2,41.7,49.2,50.6,45.3,45.5,56.9,54.1,55.2],"무안군":[22.9,22.3,22.1,26.6,27.9,23.2,31.9,32.4,33.1,32.9],"함평군":[41.7,35.4,41.5,37.1,44.0,40.4,35.2,43.1,44.5,34.0],"영광군":[41.3,40.5,43.6,37.8,38.6,32.4,39.8,33.9,37.2,38.7],"장성군":[35.6,27.2,33.1,32.5,33.9,34.2,35.1,32.9,29.8,24.0],"완도군":[51.4,52.2,56.5,54.8,57.5,48.3,59.2,67.1,59.2,62.7],"진도군":[52.6,55.3,49.7,47.2,55.8,51.9,55.1,58.4,62.2,59.4],"신안군":[60.4,71.8,73.8,69.4,58.2,64.8,63.4,65.6,61.4,53.1],"포항시":[32.7,35.0,36.1,38.8,37.5,40.3,43.1,42.0,44.9,43.5],"경주시":[34.8,36.5,36.3,46.1,41.5,39.8,43.0,42.0,38.7,43.8],"김천시":[35.5,39.3,39.4,39.7,34.6,38.7,33.4,35.2,38.4,35.6],"안동시":[27.3,30.8,28.1,33.8,38.7,40.5,36.6,32.6,30.9,32.7],"구미시":[35.0,37.7,41.3,40.0,35.0,33.7,38.1,36.8,36.3,34.5],"영주시":[24.6,27.5,29.1,35.1,31.8,31.9,30.3,37.1,35.9,31.3],"영천시":[41.0,40.7,32.8,52.2,48.3,50.0,44.7,40.7,47.2,44.1],"상주시":[29.2,32.8,36.9,36.2,24.7,29.1,27.7,29.4,25.6,26.9],"문경시":[25.0,29.4,25.7,38.6,37.8,38.8,42.2,42.3,41.8,39.1],"경산시":[31.8,34.4,33.6,36.7,35.6,31.9,35.2,34.2,37.7,33.9],"의성군":[42.4,45.3,52.2,57.0,48.8,42.1,44.9,49.9,48.8,52.6],"청송군":[42.6,52.3,54.9,60.0,48.9,42.6,43.3,41.9,51.6,50.1],"영양군":[39.5,39.6,34.8,42.6,40.3,38.1,37.5,42.2,30.6,24.6],"영덕군":[40.1,45.9,45.5,44.9,35.9,44.5,50.6,41.9,38.3,54.3],"청도군":[37.6,34.4,35.4,42.2,38.6,38.4,42.3,31.3,31.8,26.5],"고령군":[49.4,53.4,55.0,45.2,50.5,53.0,50.0,47.8,53.3,58.3],"성주군":[50.2,55.5,60.7,48.8,45.3,49.0,47.2,53.9,49.9,50.5],"칠곡군":[37.2,35.7,36.0,40.8,38.3,34.7,35.9,39.9,37.2,38.2],"예천군":[35.6,32.7,34.0,37.0,37.4,36.9,39.0,39.8,36.4,31.4],"봉화군":[33.7,30.3,37.0,56.6,52.6,51.9,54.7,50.1,51.7,44.0],"울진군":[41.2,41.5,50.8,49.6,42.3,40.6,51.4,47.3,39.8,41.3],"울릉군":[71.5,72.6,78.4,67.5,84.8,77.0,71.0,75.8,75.7,66.2],"진주시":[29.0,31.3,29.3,33.7,35.1,36.6,33.4,32.2,35.0,31.5],"통영시":[34.0,30.9,34.2,37.4,36.5,41.4,38.9,36.3,34.3,31.3],"사천시":[27.7,26.1,28.1,40.6,41.7,41.2,39.0,40.8,39.7,39.0],"김해시":[37.0,35.0,37.1,40.6,41.9,40.4,39.0,43.5,35.3,35.9],"밀양시":[36.7,45.6,46.9,35.9,35.4,37.8,46.9,45.8,35.2,41.4],"거제시":[30.9,34.5,32.4,36.7,37.4,41.1,31.3,34.0,33.8,34.3],"양산시":[34.8,34.5,34.0,36.5,36.4,31.3,35.1,33.6,33.0,36.9],"창원시":[39.3,38.2,39.8,39.1,37.9,38.5,39.5,36.1,39.2,40.2],"의령군":[46.3,53.7,58.1,47.1,47.3,42.1,41.3,56.2,51.4,33.7],"함안군":[32.2,38.9,37.3,31.1,31.5,34.1,39.5,41.2,37.3,34.8],"창녕군":[37.0,52.8,52.7,38.6,38.3,41.5,37.3,42.7,40.5,34.0],"경남 고성군":[31.4,31.7,31.2,29.5,27.0,30.3,29.7,30.9,27.3,22.9],"남해군":[32.4,29.5,31.3,35.2,33.9,34.2,29.4,31.7,20.4,26.6],"하동군":[40.0,35.5,37.7,47.1,33.7,36.9,33.6,46.5,37.5,40.1],"산청군":[40.2,35.9,32.3,30.7,36.5,34.8,40.1,44.8,42.5,36.2],"함양군":[41.0,35.6,36.1,35.5,33.2,36.5,33.1,34.1,28.8,31.0],"거창군":[28.6,37.7,26.9,31.5,23.0,27.2,26.2,22.0,28.0,24.5],"합천군":[43.8,39.8,42.3,35.6,37.3,50.6,54.2,45.5,55.0,58.7],"제주시":[41.9,40.4,40.2,48.7,45.8,43.6,40.7,40.8,43.2,44.9],"서귀포시":[37.4,37.3,36.0,47.8,48.6,45.9,43.1,40.9,39.4,41.5]},"means":{"서울 종로구":35.38,"서울 중구":44.45,"서울 용산구":48.4,"서울 성동구":43.17,"서울 광진구":50.21,"서울 동대문구":37.63,"서울 중랑구":50.33,"서울 성북구":38.02,"서울 강북구":46.81,"서울 도봉구":47.47,"서울 은평구":47.63,"서울 서대문구":43.21,"서울 마포구":47.41,"서울 양천구":39.56,"서울 강서구":53.91,"서울 구로구":49.5,"서울 금천구":61.23,"서울 영등포구":56.15,"서울 동작구":47.96,"서울 관악구":55.53,"서울 서초구":38.39,"서울 강남구":38.59,"서울 송파구":44.74,"서울 강동구":46.49,"부산 중구":54.49,"부산 서구":41.41,"부산 동구":48.02,"부산 영도구":33.8,"부산 부산진구":45.83,"부산 동래구":38.16,"부산 남구":35.69,"부산 북구":41.99,"부산 해운대구":35.19,"부산 사하구":42.4,"부산 금정구":32.62,"부산 강서구":44.25,"부산 연제구":42.49,"부산 수영구":50.36,"부산 사상구":44.13,"부산 기장군":37.74,"대구 중구":48.26,"대구 동구":42.36,"대구 서구":39.88,"대구 남구":41.54,"대구 북구":33.78,"대구 수성구":26.49,"대구 달서구":36.55,"대구 달성군":39.1,"대구 군위군":46.39,"인천 중구":46.54,"인천 동구":43.01,"인천 연수구":38.62,"인천 남동구":44.97,"인천 부평구":48.2,"인천 계양구":45.04,"인천 서구":43.48,"인천 미추홀구":46.35,"인천 강화군":40.32,"인천 옹진군":54.6,"광주 동구":39.13,"광주 서구":40.79,"광주 남구":34.48,"광주 북구":37.45,"광주 광산구":38.58,"대전 동구":36.56,"대전 중구":45.03,"대전 서구":44.92,"대전 유성구":41.76,"대전 대덕구":46.32,"울산 중구":38.35,"울산 남구":38.3,"울산 동구":37.67,"울산 북구":35.81,"울산 울주군":33.3,"수원시":44.52,"성남시":44.8,"의정부시":45.0,"안양시":43.21,"부천시":45.51,"광명시":40.07,"평택시":47.09,"동두천시":41.18,"안산시":46.27,"고양시":42.71,"과천시":35.44,"구리시":43.45,"남양주시":40.62,"오산시":45.95,"시흥시":43.59,"군포시":45.12,"의왕시":43.1,"하남시":43.43,"용인시":40.02,"파주시":41.17,"이천시":49.51,"안성시":45.8,"김포시":42.94,"화성시":46.81,"광주시":47.72,"양주시":42.59,"포천시":47.4,"여주시":46.38,"연천군":40.84,"가평군":40.26,"양평군":35.07,"춘천시":42.35,"원주시":37.63,"강릉시":39.21,"동해시":37.81,"태백시":37.49,"속초시":45.24,"삼척시":32.32,"홍천군":40.91,"횡성군":38.96,"영월군":38.8,"평창군":43.61,"정선군":43.99,"철원군":33.77,"화천군":40.27,"양구군":35.0,"인제군":47.19,"고성군":52.96,"양양군":49.3,"청주시":47.18,"충주시":40.25,"제천시":38.09,"보은군":47.8,"옥천군":41.36,"영동군":34.43,"진천군":50.25,"괴산군":38.81,"음성군":53.07,"단양군":42.85,"증평군":45.32,"천안시":44.73,"공주시":32.04,"보령시":47.81,"아산시":42.41,"서산시":46.76,"논산시":37.03,"계룡시":31.41,"당진시":45.08,"금산군":38.27,"부여군":39.41,"서천군":43.69,"청양군":47.11,"홍성군":36.22,"예산군":46.03,"태안군":37.75,"전주시":36.51,"군산시":33.45,"익산시":32.3,"정읍시":37.79,"남원시":38.77,"김제시":38.29,"완주군":34.16,"진안군":38.93,"무주군":36.5,"장수군":38.86,"임실군":40.62,"순창군":23.02,"고창군":38.37,"부안군":42.15,"목포시":35.78,"여수시":45.55,"순천시":39.64,"나주시":35.58,"광양시":42.48,"담양군":29.63,"곡성군":31.52,"구례군":41.08,"고흥군":49.3,"보성군":35.89,"화순군":33.56,"장흥군":49.86,"강진군":38.17,"해남군":50.66,"영암군":48.37,"무안군":27.53,"함평군":39.69,"영광군":38.38,"장성군":31.83,"완도군":56.89,"진도군":54.76,"신안군":64.19,"포항시":39.39,"경주시":40.25,"김천시":36.98,"안동시":33.2,"구미시":36.84,"영주시":31.46,"영천시":44.17,"상주시":29.85,"문경시":36.07,"경산시":34.5,"의성군":48.4,"청송군":48.82,"영양군":36.98,"영덕군":44.19,"청도군":35.85,"고령군":51.59,"성주군":51.1,"칠곡군":37.39,"예천군":36.02,"봉화군":46.26,"울진군":44.58,"울릉군":74.05,"진주시":32.71,"통영시":35.52,"사천시":36.39,"김해시":38.57,"밀양시":40.76,"거제시":34.64,"양산시":34.61,"창원시":38.78,"의령군":47.72,"함안군":35.79,"창녕군":41.54,"경남 고성군":29.19,"남해군":30.46,"하동군":38.86,"산청군":37.4,"함양군":34.49,"거창군":27.56,"합천군":46.28,"제주시":43.02,"서귀포시":41.79},"top10":{"울릉군":74.05,"신안군":64.19,"서울 금천구":61.23,"완도군":56.89,"서울 영등포구":56.15,"서울 관악구":55.53,"진도군":54.76,"인천 옹진군":54.6,"부산 중구":54.49,"서울 강서구":53.91},"bot10":{"순창군":23.02,"대구 수성구":26.49,"무안군":27.53,"거창군":27.56,"경남 고성군":29.19,"담양군":29.63,"상주시":29.85,"남해군":30.46,"계룡시":31.41,"영주시":31.46},"min_region":"순창군","max_region":"울릉군","min_val":23.02,"max_val":74.05};
+
+const T = RAW.timepoints;
+const DATA = RAW.data;
+const MEANS = RAW.means;
+const REGIONS = Object.keys(DATA).filter(k => k !== '시점');
+const SEOUL = ["서울 종로구","서울 중구","서울 용산구","서울 성동구","서울 광진구","서울 동대문구","서울 중랑구","서울 성북구","서울 강북구","서울 도봉구","서울 노원구","서울 은평구","서울 서대문구","서울 마포구","서울 양천구","서울 강서구","서울 구로구","서울 금천구","서울 영등포구","서울 동작구","서울 관악구","서울 서초구","서울 강남구","서울 송파구","서울 강동구"];
+
+const COLORS = ['#00d4ff','#ff6b6b','#ffd166','#06d6a0','#a78bfa','#fb923c','#f472b6','#34d399','#60a5fa','#e879f9'];
+
+// ─────────────────────────────────────────────
+// CHART.JS DEFAULTS
+// ─────────────────────────────────────────────
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = "'Space Mono', monospace";
+
+function lineDataset(label, key, colorIdx, opts={}) {
+  const c = COLORS[colorIdx % COLORS.length];
+  return {
+    label,
+    data: DATA[key],
+    borderColor: c,
+    backgroundColor: c + '18',
+    borderWidth: 2,
+    pointRadius: 4,
+    pointHoverRadius: 7,
+    pointBackgroundColor: c,
+    tension: 0.35,
+    fill: opts.fill ?? false,
+    ...opts
+  };
+}
+
+const baseOpts = {
+  responsive: true,
+  animation: { duration: 700 },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: '#111827',
+      borderColor: '#1e2d45',
+      borderWidth: 1,
+      titleColor: '#94a3b8',
+      bodyColor: '#e2e8f0',
+      callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw}%` }
+    }
+  },
+  scales: {
+    x: { grid: { color: '#1e2d4544' }, ticks: { font: { size: 10 } } },
+    y: {
+      grid: { color: '#1e2d4544' },
+      ticks: { font: { size: 10 }, callback: v => v + '%' }
+    }
+  }
+};
+
+// ─────────────────────────────────────────────
+// KPI
+// ─────────────────────────────────────────────
+const allVals = Object.values(MEANS);
+const globalAvg = (allVals.reduce((a,b)=>a+b,0)/allVals.length).toFixed(1);
+document.getElementById('kpi-avg').textContent = globalAvg + '%';
+document.getElementById('kpi-max-val').textContent = RAW.max_val + '%';
+document.getElementById('kpi-max-region').textContent = RAW.max_region;
+document.getElementById('kpi-min-val').textContent = RAW.min_val + '%';
+document.getElementById('kpi-min-region').textContent = RAW.min_region;
+document.getElementById('kpi-gap').textContent = (RAW.max_val - RAW.min_val).toFixed(1) + '%p';
+document.getElementById('hstat-max').textContent = RAW.max_val + '%';
+document.getElementById('hstat-min').textContent = RAW.min_val + '%';
+
+// ─────────────────────────────────────────────
+// CHART: 순창군
+// ─────────────────────────────────────────────
+new Chart(document.getElementById('chartSunchang'), {
+  type: 'line',
+  data: {
+    labels: T,
+    datasets: [{
+      label: '순창군',
+      data: DATA['순창군'],
+      borderColor: '#ff6b6b',
+      backgroundColor: '#ff6b6b18',
+      borderWidth: 2.5,
+      pointRadius: 5,
+      pointHoverRadius: 8,
+      pointBackgroundColor: DATA['순창군'].map(v => v < 14 ? '#ff6b6b' : '#ff6b6b'),
+      tension: 0.3,
+      fill: true
+    }]
+  },
+  options: {
+    ...baseOpts,
+    plugins: {
+      ...baseOpts.plugins,
+      legend: { display: true, labels: { color: '#ff6b6b', font: { size: 11 } } },
+      annotation: {}
+    },
+    scales: {
+      ...baseOpts.scales,
+      y: { ...baseOpts.scales.y, min: 0, max: 50, ticks: { ...baseOpts.scales.y.ticks, stepSize: 10 } }
+    }
+  }
+});
+
+// ─────────────────────────────────────────────
+// CHART: 울릉군 vs 순창군
+// ─────────────────────────────────────────────
+new Chart(document.getElementById('chartCompare2'), {
+  type: 'line',
+  data: {
+    labels: T,
+    datasets: [
+      lineDataset('울릉군', '울릉군', 0, { fill: false }),
+      lineDataset('순창군', '순창군', 1, { fill: false })
+    ]
+  },
+  options: {
+    ...baseOpts,
+    plugins: { ...baseOpts.plugins, legend: { display: true, labels: { color: '#94a3b8', font: { size: 11 } } } },
+    scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, min: 0, max: 100 } }
+  }
+});
+
+// ─────────────────────────────────────────────
+// CHART: 서울 25개 구
+// ─────────────────────────────────────────────
+const seoulDs = SEOUL.map((r, i) => ({
+  label: r.replace('서울 ', ''),
+  data: DATA[r],
+  borderColor: COLORS[i % COLORS.length],
+  borderWidth: 1.5,
+  pointRadius: 2,
+  pointHoverRadius: 5,
+  tension: 0.3,
+  fill: false
+}));
+const seoulChart = new Chart(document.getElementById('chartSeoul'), {
+  type: 'line',
+  data: { labels: T, datasets: seoulDs },
+  options: {
+    ...baseOpts,
+    plugins: { ...baseOpts.plugins, legend: { display: true, position: 'bottom', labels: { color: '#64748b', font: { size: 10 }, boxWidth: 12, padding: 10 } } },
+    scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, min: 20, max: 80 } }
+  }
+});
+
+// ─────────────────────────────────────────────
+// RANKING LISTS
+// ─────────────────────────────────────────────
+function makeRankList(containerId, entries, color, maxVal) {
+  const el = document.getElementById(containerId);
+  entries.forEach(([name, val], i) => {
+    const div = document.createElement('div');
+    div.className = 'rank-item';
+    div.style.setProperty('--bar-color', color);
+    const pct = (val / maxVal * 100).toFixed(1);
+    div.innerHTML = `
+      <span class="rank-num">${i+1}</span>
+      <span class="rank-name">${name}</span>
+      <div class="rank-bar-wrap"><div class="rank-bar" style="width:0%;background:${color}" data-w="${pct}"></div></div>
+      <span class="rank-val" style="color:${color}">${val}%</span>
+    `;
+    el.appendChild(div);
+  });
+  // animate bars
+  setTimeout(() => {
+    el.querySelectorAll('.rank-bar').forEach(b => { b.style.width = b.dataset.w + '%'; });
+  }, 200);
+}
+
+const top10Entries = Object.entries(RAW.top10);
+const bot10Entries = Object.entries(RAW.bot10);
+makeRankList('rankTop', top10Entries, '#06d6a0', 80);
+makeRankList('rankBot', bot10Entries, '#ff6b6b', 80);
+
+// ─────────────────────────────────────────────
+// CUSTOM COMPARISON
+// ─────────────────────────────────────────────
+const MAX_COMPARE = 5;
+let selectedRegions = ['순창군', '울릉군', '서울 금천구'];
+let customChart = null;
+
+function buildCompareSelects() {
+  const wrap = document.getElementById('compareSelects');
+  wrap.innerHTML = '';
+  selectedRegions.forEach((r, idx) => {
+    const badge = document.createElement('div');
+    badge.className = 'compare-badge';
+    badge.innerHTML = `<span class="dot" style="background:${COLORS[idx]}"></span>`;
+    const sel = document.createElement('select');
+    REGIONS.forEach(reg => {
+      const opt = document.createElement('option');
+      opt.value = reg;
+      opt.textContent = reg;
+      if (reg === r) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.onchange = e => {
+      selectedRegions[idx] = e.target.value;
+      updateCustomChart();
+    };
+    badge.appendChild(sel);
+    // remove btn
+    if (selectedRegions.length > 1) {
+      const rm = document.createElement('button');
+      rm.className = 'btn';
+      rm.textContent = '✕';
+      rm.style.padding = '4px 8px';
+      rm.onclick = () => { selectedRegions.splice(idx, 1); buildCompareSelects(); updateCustomChart(); };
+      badge.appendChild(rm);
+    }
+    wrap.appendChild(badge);
+  });
+  if (selectedRegions.length < MAX_COMPARE) {
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn';
+    addBtn.textContent = '+ 지역 추가';
+    addBtn.onclick = () => {
+      const unused = REGIONS.find(r => !selectedRegions.includes(r));
+      if (unused) { selectedRegions.push(unused); buildCompareSelects(); updateCustomChart(); }
+    };
+    wrap.appendChild(addBtn);
+  }
+}
+
+function updateCustomChart() {
+  const ds = selectedRegions.map((r, i) => lineDataset(r, r, i));
+  if (customChart) {
+    customChart.data.datasets = ds;
+    customChart.update();
+  } else {
+    customChart = new Chart(document.getElementById('chartCustom'), {
+      type: 'line',
+      data: { labels: T, datasets: ds },
+      options: { ...baseOpts, plugins: { ...baseOpts.plugins, legend: { display: true, labels: { color: '#94a3b8', font: { size: 11 } } } } }
+    });
+  }
+}
+
+buildCompareSelects();
+updateCustomChart();
+
+// ─────────────────────────────────────────────
+// TABLE
+// ─────────────────────────────────────────────
+let sortMode = 'mean_desc';
+let searchQ = '';
+
+function buildTableData() {
+  let rows = REGIONS.map(name => {
+    const vals = DATA[name];
+    const mean = MEANS[name];
+    const first = vals[0], last = vals[vals.length-1];
+    const trend = last - first;
+    return { name, vals, mean, trend };
+  });
+
+  if (searchQ) {
+    rows = rows.filter(r => r.name.includes(searchQ));
+  }
+
+  switch(sortMode) {
+    case 'mean_desc': rows.sort((a,b) => b.mean - a.mean); break;
+    case 'mean_asc': rows.sort((a,b) => a.mean - b.mean); break;
+    case 'name_asc': rows.sort((a,b) => a.name.localeCompare(b.name, 'ko')); break;
+    case 'trend_desc': rows.sort((a,b) => b.trend - a.trend); break;
+  }
+  return rows;
+}
+
+function heatColor(val) {
+  const min = 20, max = 80;
+  const t = Math.max(0, Math.min(1, (val - min) / (max - min)));
+  if (t < 0.5) {
+    const r = Math.round(255 * (t * 2));
+    return `rgb(${r},${Math.round(100+t*100)},255)`;
+  } else {
+    const b = Math.round(255 * (1 - (t-0.5)*2));
+    return `rgb(0,${Math.round(200-(t-0.5)*200)},${b})`;
+  }
+}
+
+function renderTable() {
+  const rows = buildTableData();
+  const head = document.getElementById('tableHead');
+  head.innerHTML = `
+    <th>지역명</th>
+    <th>5년 평균</th>
+    ${T.map(t=>`<th>${t}</th>`).join('')}
+    <th>변화추세</th>
+  `;
+
+  const body = document.getElementById('tableBody');
+  body.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    const trendSign = r.trend > 1 ? 'trend-up' : r.trend < -1 ? 'trend-down' : 'trend-flat';
+    const trendIcon = r.trend > 1 ? '↑' : r.trend < -1 ? '↓' : '→';
+    const hc = heatColor(r.mean);
+    tr.innerHTML = `
+      <td><strong>${r.name}</strong></td>
+      <td><span class="heat-cell" style="background:${hc}22;color:${hc}">${r.mean}%</span></td>
+      ${r.vals.map(v=>`<td class="cell-val">${v}</td>`).join('')}
+      <td class="${trendSign}">${trendIcon} ${Math.abs(r.trend).toFixed(1)}%p</td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+// sort buttons
+document.querySelectorAll('#sortBtns .btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#sortBtns .btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    sortMode = btn.dataset.sort;
+    renderTable();
+  });
+});
+
+document.getElementById('searchInput').addEventListener('input', e => {
+  searchQ = e.target.value.trim();
+  renderTable();
+});
+
+renderTable();
+
+// ─────────────────────────────────────────────
+// HISTOGRAM
+// ─────────────────────────────────────────────
+function buildHistogram(meansObj, bins=15) {
+  const vals = Object.values(meansObj);
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  const step = (mx - mn) / bins;
+  const counts = Array(bins).fill(0);
+  const labels = [];
+  for (let i=0;i<bins;i++) labels.push((mn + i*step).toFixed(0) + '%');
+  vals.forEach(v => {
+    let b = Math.floor((v - mn) / step);
+    if (b >= bins) b = bins-1;
+    counts[b]++;
+  });
+  return { labels, counts };
+}
+
+const hist = buildHistogram(MEANS, 16);
+new Chart(document.getElementById('chartHist'), {
+  type: 'bar',
+  data: {
+    labels: hist.labels,
+    datasets: [{
+      label: '지역 수',
+      data: hist.counts,
+      backgroundColor: hist.counts.map((v,i) => {
+        const t = i / hist.counts.length;
+        return `hsl(${180 + t*120},80%,55%)55`;
+      }),
+      borderColor: hist.counts.map((v,i) => {
+        const t = i / hist.counts.length;
+        return `hsl(${180 + t*120},80%,60%)`;
+      }),
+      borderWidth: 1,
+      borderRadius: 4
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw}개 지역` } }
+    },
+    scales: {
+      x: { grid: { color: '#1e2d4533' }, ticks: { font: { size: 10 } } },
+      y: { grid: { color: '#1e2d4533' }, ticks: { font: { size: 10 }, stepSize: 5 } }
+    }
+  }
+});
+</script>
+</body>
+</html>
